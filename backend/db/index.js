@@ -64,33 +64,6 @@ const db = new sqlite3.Database(DBSOURCE, (err) => {
       if (err) console.error("Error creating videos table:", err.message);
     });
 
-    // Add columns if they don't exist (for users who already have a database)
-    const alterPlaylists = [
-        "ALTER TABLE playlists ADD COLUMN published_at TEXT",
-        "ALTER TABLE playlists ADD COLUMN local_created_at TEXT DEFAULT (datetime('now'))",
-        "ALTER TABLE playlists ADD COLUMN last_accessed_at TEXT"
-    ];
-    const alterVideos = [
-        "ALTER TABLE videos ADD COLUMN published_at TEXT",
-        "ALTER TABLE videos ADD COLUMN local_created_at TEXT DEFAULT (datetime('now'))",
-        "ALTER TABLE videos ADD COLUMN channel_title TEXT"
-    ];
-
-    alterPlaylists.forEach(sql => {
-        db.run(sql, (err) => {
-            if (err && !err.message.includes("duplicate column name")) {
-                console.error(`Error altering playlists table with SQL: "${sql}"`, err.message);
-            }
-        });
-    });
-    alterVideos.forEach(sql => {
-        db.run(sql, (err) => {
-            if (err && !err.message.includes("duplicate column name")) {
-                console.error(`Error altering videos table with SQL: "${sql}"`, err.message);
-            }
-        });
-    });
-
     console.log("Database schema initialization complete.");
   });
 });

@@ -1,3 +1,4 @@
+
 // backend/api/routes.js
 import express from 'express';
 import { google } from 'googleapis';
@@ -40,6 +41,21 @@ router.get('/playlists/:playlistId/videos', ensureAuth, (req, res) => {
     });
 });
 
+// --- Update Operation ---
+router.post('/playlists/:playlistId/touch', ensureAuth, (req, res) => {
+    const { playlistId } = req.params;
+    const sql = "UPDATE playlists SET last_accessed_at = datetime('now') WHERE id = ? AND user_id = ?";
+    db.run(sql, [playlistId, req.user.id], function(err) {
+        if (err) {
+            return res.status(500).json({ error: "Failed to update playlist access time." });
+        }
+        if (this.changes === 0) {
+            return res.status(404).json({ error: "Playlist not found or user not authorized." });
+        }
+        res.status(200).json({ message: "Access time updated." });
+    });
+});
+
 // --- Write Operations ---
 router.post('/playlists', ensureAuth, async (req, res) => {
     if (!req.user || !req.user.accessToken) {
@@ -64,8 +80,8 @@ router.post('/playlists', ensureAuth, async (req, res) => {
         });
 
         const newPlaylist = playlistResponse.data;
-        const sql = `INSERT INTO playlists (id, user_id, title, description, thumbnail_url) VALUES (?, ?, ?, ?, ?)`;
-        db.run(sql, [newPlaylist.id, req.user.id, newPlaylist.snippet.title, newPlaylist.snippet.description, newPlaylist.snippet.thumbnails.default?.url], function(err) {
+        const sql = `INSERT INTO playlists (id, user_id, title, description, thumbnail_url, published_at) VALUES (?, ?, ?, ?, ?, ?)`;
+        db.run(sql, [newPlaylist.id, req.user.id, newPlaylist.snippet.title, newPlaylist.snippet.description, newPlaylist.snippet.thumbnails.default?.url, newPlaylist.snippet.publishedAt], function(err) {
             if (err) {
                 console.error("Error saving new playlist to DB:", err);
                 youtube.playlists.delete({ id: newPlaylist.id });
@@ -130,15 +146,8 @@ router.post('/videos', ensureAuth, async (req, res) => {
                 return res.status(500).json({ error: 'Failed to save video to local database.' });
             }
             
-            // Now, update the playlist's last_accessed_at timestamp
             const touchSql = "UPDATE playlists SET last_accessed_at = datetime('now') WHERE id = ? AND user_id = ?";
-            db.run(touchSql, [playlistId, req.user.id], (updateErr) => {
-                if (updateErr) {
-                    console.error(`Error updating last_accessed_at for playlist ${playlistId}:`, updateErr.message);
-                } else {
-                    console.log(`Playlist ${playlistId} last_accessed_at updated.`);
-                }
-            });
+            db.run(touchSql, [playlistId, req.user.id]);
 
             res.status(201).json({ message: 'Video added successfully' });
         });
