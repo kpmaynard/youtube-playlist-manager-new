@@ -63,7 +63,23 @@ const db = new sqlite3.Database(DBSOURCE, (err) => {
     db.run(videosTableSql, (err) => {
       if (err) console.error("Error creating videos table:", err.message);
     });
-
+// Create bridge_research table
+    const researchTableSql = `
+      CREATE TABLE IF NOT EXISTS bridge_research (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        grade_level INTEGER DEFAULT 13,
+        summary_text TEXT,
+        podcast_script TEXT,
+        lab_json TEXT,
+        local_created_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      )
+    `;
+    db.run(researchTableSql, (err) => {
+      if (err) console.error("Error creating research table:", err.message);
+    });
     console.log("Database schema initialization complete.");
   });
 });

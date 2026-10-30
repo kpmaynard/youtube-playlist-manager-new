@@ -1,14 +1,22 @@
 
 // src/services/apiService.ts
-import type { Playlist, Video } from '../types';
+import type { Playlist, Video } from '../../types';
+
+// Thrown only on a genuine 401 Unauthorized — not on network errors.
+export class AuthError extends Error {
+  constructor() {
+    super('Not authenticated');
+    this.name = 'AuthError';
+  }
+}
 
 // Helper for making authenticated requests
 const fetchAuthenticated = async (url: string, options: RequestInit = {}) => {
   const response = await fetch(url, { ...options, credentials: 'include' });
+  if (response.status === 401) {
+    throw new AuthError();
+  }
   if (!response.ok) {
-    if (response.status === 401) {
-        window.location.href = 'http://localhost:3001/auth/google';
-    }
     throw new Error(`HTTP error! status: ${response.status}`);
   }
   if (response.headers.get("Content-Length") === "0" || response.status === 204) {
@@ -20,27 +28,41 @@ const fetchAuthenticated = async (url: string, options: RequestInit = {}) => {
 // --- API Calls ---
 
 export const getMe = () => {
-    return fetchAuthenticated('http://localhost:3001/auth/me');
+    return fetchAuthenticated('/auth/me');
 };
 
 export const logout = () => {
-    return fetchAuthenticated('http://localhost:3001/auth/logout', { method: 'POST' });
+    return fetchAuthenticated('/auth/logout', { method: 'POST' });
+};
+
+export const getLocalUser = (): Promise<{ available: boolean; user?: { id: string; displayName: string; email: string } }> => {
+    return fetchAuthenticated('/auth/local-user');
+};
+
+export const loginAsLocalUser = (userId?: string): Promise<any> => {
+    return fetchAuthenticated('/auth/local-login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId }),
+    });
 };
 
 export const getPlaylists = (): Promise<Playlist[]> => {
-    return fetchAuthenticated('http://localhost:3001/api/playlists');
+    return fetchAuthenticated('/api/playlists');
 };
 
 export const getVideos = (playlistId: string): Promise<Video[]> => {
-    return fetchAuthenticated(`http://localhost:3001/api/playlists/${playlistId}/videos`);
+    return fetchAuthenticated(`/api/playlists/${playlistId}/videos`);
 };
 
 export const syncData = () => {
-    return fetchAuthenticated('http://localhost:3001/api/sync');
-}
+    return fetchAuthenticated('/api/sync');
+};
 
 export const addPlaylist = (playlist: { title: string, description: string }): Promise<Playlist> => {
-    return fetchAuthenticated('http://localhost:3001/api/playlists', {
+    return fetchAuthenticated('/api/playlists', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -50,7 +72,7 @@ export const addPlaylist = (playlist: { title: string, description: string }): P
 };
 
 export const addVideo = (playlistId: string, videoUrl: string): Promise<any> => {
-    return fetchAuthenticated('http://localhost:3001/api/videos', {
+    return fetchAuthenticated('/api/videos', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -60,19 +82,19 @@ export const addVideo = (playlistId: string, videoUrl: string): Promise<any> => 
 };
 
 export const deletePlaylist = (playlistId: string): Promise<any> => {
-    return fetchAuthenticated(`http://localhost:3001/api/playlists/${playlistId}`, {
+    return fetchAuthenticated(`/api/playlists/${playlistId}`, {
         method: 'DELETE',
     });
 };
 
 export const deleteVideo = (videoId: string): Promise<any> => {
-    return fetchAuthenticated(`http://localhost:3001/api/videos/${videoId}`, {
+    return fetchAuthenticated(`/api/videos/${videoId}`, {
         method: 'DELETE',
     });
 };
 
 export const touchPlaylist = (playlistId: string): Promise<any> => {
-    return fetchAuthenticated(`http://localhost:3001/api/playlists/${playlistId}/touch`, {
+    return fetchAuthenticated(`/api/playlists/${playlistId}/touch`, {
         method: 'POST',
     });
 };

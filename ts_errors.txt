@@ -1,0 +1,15 @@
+App.tsx(2,15): error TS2305: Module '"./types"' has no exported member 'User'.
+components/Dashboard.tsx(3,15): error TS2305: Module '"../types"' has no exported member 'User'.
+components/Dashboard.tsx(176,29): error TS2339: Property 'last_accessed_at' does not exist on type 'Playlist'.
+components/Dashboard.tsx(176,59): error TS2339: Property 'last_accessed_at' does not exist on type 'Playlist'.
+components/Dashboard.tsx(177,29): error TS2339: Property 'last_accessed_at' does not exist on type 'Playlist'.
+components/Dashboard.tsx(177,59): error TS2339: Property 'last_accessed_at' does not exist on type 'Playlist'.
+components/Dashboard.tsx(196,29): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(196,59): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(197,29): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(197,59): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(202,29): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(202,59): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(203,29): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+components/Dashboard.tsx(203,59): error TS2339: Property 'local_created_at' does not exist on type 'Video'.
+src/services/apiService.ts(3,38): error TS2307: Cannot find module '../types' or its corresponding type declarations.

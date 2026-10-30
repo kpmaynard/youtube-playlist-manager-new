@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { User } from './types'; // Assuming you have a User type defined
-import { getMe, logout } from './src/services/apiService';
+import { getMe, logout, AuthError } from './src/services/apiService';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Spinner from './components/Spinner';
@@ -9,21 +9,44 @@ const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    // Check if the user has an active session on the backend
-    const checkUserSession = async () => {
+  // Check if the user has an active session on the backend.
+  // Retries on network errors (e.g. backend briefly restarting) so a
+  // 1-second server restart doesn't permanently log the user out.
+  const checkUserSession = async () => {
+    const MAX_RETRIES = 5;
+    const RETRY_DELAY_MS = 2000; // 2 seconds between retries
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
         const currentUser = await getMe();
         setUser(currentUser);
-      } catch {
-        // If getMe fails (e.g., 401 Unauthorized), user is not logged in
-        setUser(null);
+        setLoading(false);
+        return;
+      } catch (err) {
+        if (err instanceof AuthError) {
+          // Genuine 401: user is not logged in. Stop immediately.
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+        // Network error or other transient failure.
+        if (attempt < MAX_RETRIES) {
+          console.warn(`Session check failed (attempt ${attempt + 1}/${MAX_RETRIES + 1}), retrying in ${RETRY_DELAY_MS}ms…`, err);
+          await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+        } else {
+          // Exhausted all retries — backend is genuinely down.
+          console.error('Session check failed after all retries. Showing login screen.', err);
+          setUser(null);
+          setLoading(false);
+        }
       }
-      setLoading(false);
-    };
+    }
+  };
 
+  useEffect(() => {
     checkUserSession();
   }, []);
+
 
   const handleLogout = async () => {
     try {
@@ -49,7 +72,7 @@ const App: React.FC = () => {
         // For now, we pass the user and a logout handler
         <Dashboard user={user} onLogout={handleLogout} />
       ) : (
-        <Login />
+        <Login onLoginSuccess={checkUserSession} />
       )}
     </div>
   );

@@ -53,6 +53,19 @@ const db = new sqlite3.Database(DBSOURCE, (err) => {
       )
     `;
 
+    const createBridgeResearchTable = `
+      CREATE TABLE IF NOT EXISTS bridge_research (
+        id TEXT PRIMARY KEY,
+        title TEXT,
+        grade_level INTEGER DEFAULT 14,
+        summary_text TEXT,
+        podcast_script TEXT,
+        lab_json TEXT,
+        youtube_link TEXT,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+
     db.run(createUsersTable, (err) => {
       if (err) console.error("Error creating users table:", err.message);
       else console.log("Users table is ready.");
@@ -66,6 +79,11 @@ const db = new sqlite3.Database(DBSOURCE, (err) => {
     db.run(createVideosTable, (err) => {
       if (err) console.error("Error creating videos table:", err.message);
       else console.log("Videos table is ready.");
+    });
+
+    db.run(createBridgeResearchTable, (err) => {
+      if (err) console.error("Error creating bridge_research table:", err.message);
+      else console.log("Bridge_research table is ready.");
     });
 
     db.close((err) => {

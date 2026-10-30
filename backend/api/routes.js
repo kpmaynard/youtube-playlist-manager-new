@@ -14,6 +14,31 @@ const ensureAuth = (req, res, next) => {
     res.status(401).json({ error: 'User not authenticated' });
 };
 
+// Creates a Google OAuth2 client that can automatically refresh expired access tokens.
+// Google access tokens expire after 1 hour. By providing the client ID, secret, and
+// refresh token, the googleapis library will fetch a new access token transparently.
+// The 'tokens' event saves the new access token back to the DB and req.user.
+const createYouTubeClient = (req) => {
+    const auth = new google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        'http://localhost:3001/auth/google/callback'
+    );
+    auth.setCredentials({
+        access_token: req.user.accessToken,
+        refresh_token: req.user.refreshToken,
+    });
+    // Fired whenever the googleapis library automatically refreshes the token.
+    auth.on('tokens', (tokens) => {
+        if (tokens.access_token) {
+            console.log(`[Auth] Access token refreshed for user ${req.user.id}`);
+            db.run('UPDATE users SET accessToken = ? WHERE id = ?', [tokens.access_token, req.user.id]);
+            req.user.accessToken = tokens.access_token;
+        }
+    });
+    return google.youtube({ version: 'v3', auth });
+};
+
 // --- Read Operations ---
 router.get('/playlists', ensureAuth, (req, res) => {
     db.all("SELECT * FROM playlists WHERE user_id = ?", [req.user.id], (err, rows) => {
@@ -67,9 +92,7 @@ router.post('/playlists', ensureAuth, async (req, res) => {
     }
 
     try {
-        const auth = new google.auth.OAuth2();
-        auth.setCredentials({ access_token: req.user.accessToken });
-        const youtube = google.youtube({ version: 'v3', auth });
+        const youtube = createYouTubeClient(req);
 
         const playlistResponse = await youtube.playlists.insert({
             part: ['snippet', 'status'],
@@ -112,9 +135,7 @@ router.post('/videos', ensureAuth, async (req, res) => {
     const videoId = videoIdMatch[1];
 
     try {
-        const auth = new google.auth.OAuth2();
-        auth.setCredentials({ access_token: req.user.accessToken });
-        const youtube = google.youtube({ version: 'v3', auth });
+        const youtube = createYouTubeClient(req);
 
         const response = await youtube.playlistItems.insert({
             part: ['snippet'],
@@ -167,9 +188,7 @@ router.delete('/playlists/:playlistId', ensureAuth, async (req, res) => {
     const { playlistId } = req.params;
 
     try {
-        const auth = new google.auth.OAuth2();
-        auth.setCredentials({ access_token: req.user.accessToken });
-        const youtube = google.youtube({ version: 'v3', auth });
+        const youtube = createYouTubeClient(req);
 
         await youtube.playlists.delete({ id: playlistId });
 
@@ -200,9 +219,7 @@ router.delete('/videos/:videoId', ensureAuth, async (req, res) => {
     const { videoId } = req.params;
 
     try {
-        const auth = new google.auth.OAuth2();
-        auth.setCredentials({ access_token: req.user.accessToken });
-        const youtube = google.youtube({ version: 'v3', auth });
+        const youtube = createYouTubeClient(req);
 
         await youtube.playlistItems.delete({ id: videoId });
 
@@ -238,9 +255,7 @@ router.get('/sync', ensureAuth, async (req, res) => {
     }
 
     try {
-        const auth = new google.auth.OAuth2();
-        auth.setCredentials({ access_token: req.user.accessToken });
-        const youtube = google.youtube({ version: 'v3', auth });
+        const youtube = createYouTubeClient(req);
 
         console.log("Starting YouTube data sync for user:", req.user.id);
 
@@ -327,6 +342,45 @@ router.get('/sync', ensureAuth, async (req, res) => {
         console.error('Error during YouTube data sync:', error);
         res.status(500).json({ error: 'Failed to sync YouTube data.', details: error.message });
     }
+});
+
+ 
+
+// 2. Add the Save Research route
+router.post('/bridge/save', (req, res) => {
+  // Security Check: Is the user logged in via Google?
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ error: "Auth expired. Please log in again." });
+  }
+
+  const { id, title, summary, script, lab } = req.body;
+  const userId = req.user.id; // Pulling the ID from your Passport session
+
+  const sql = `INSERT OR REPLACE INTO bridge_research 
+               (id, user_id, title, summary_text, podcast_script, lab_json) 
+               VALUES (?, ?, ?, ?, ?, ?)`;
+
+  db.run(sql, [id, userId, title, summary, script, JSON.stringify(lab)], function(err) {
+    if (err) {
+      console.error("❌ Save Error:", err.message);
+      return res.status(500).json({ error: "Database error" });
+    }
+    res.json({ status: "Success", message: "Research Vaulted!" });
+  });
+});
+
+// This route grabs everything you've saved from SQLite
+router.get('/bridge/library', (req, res) => {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ error: "Please log in to see your library." });
+  }
+
+  const sql = `SELECT * FROM bridge_research WHERE user_id = ? ORDER BY local_created_at DESC`;
+  
+  db.all(sql, [req.user.id], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows); // These rows will populate your "Ready Modules" cards
+  });
 });
 
 export default router;

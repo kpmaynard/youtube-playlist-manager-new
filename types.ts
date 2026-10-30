@@ -1,5 +1,11 @@
-
 import { Timestamp } from 'firebase/firestore';
+
+export interface User {
+  id?: string;
+  displayName?: string;
+  email?: string;
+  avatar_url?: string;
+}
 
 export interface Playlist {
   id: string;
@@ -9,6 +15,7 @@ export interface Playlist {
   originalYouTubeId: string;
   createdAt: Timestamp;
   videoCount?: number;
+  last_accessed_at?: string;
 }
 
 export interface Video {
@@ -20,4 +27,5 @@ export interface Video {
   duration: string;
   video_id: string;
   channel_title: string;
+  local_created_at?: string;
 }
